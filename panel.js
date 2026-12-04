@@ -33,11 +33,19 @@ async function enter(){
 function refresh(){if(!S.setup_done)return;if(tab==="live")live();else if(tab==="tables")tables()}
 /* setup wizard */
 function nav(box,back,next){box.append(el("br"),row(back?btn("Back",back,true):el("span"),btn("Next",next)))}
-function dishForm(cs,done){var d=el("div"),ct=sel(cs.map(function(x){return[x.id,x.name]}),cs[0].id),n=inp("text","","Dish name"),p=inp("number","","Price"),v=sel([["true","Veg"],["false","Non-veg"]],"true");
- d.append(fld("Category",ct),fld("Dish",n),fld("Price in rupees",p),fld("Type",v),el("br"),btn("Add dish",async function(){
+function fileField(label){var w=el("div"),f=el("input");f.type="file";f.accept="image/jpeg,image/png,image/webp,image/gif";var pv=el("img","thumb");pv.hidden=true;pv.alt="Selected image preview";
+ f.addEventListener("change",function(){var x=f.files[0];if(!x){pv.hidden=true;return}if(x.size>3145728||["image/jpeg","image/png","image/webp","image/gif"].indexOf(x.type)<0){note("Use a JPG, PNG, WebP or GIF under 3 MB.",false);f.value="";pv.hidden=true;return}pv.src=URL.createObjectURL(x);pv.hidden=false});
+ w.append(el("label","",label),f,pv);w.file=function(){return f.files[0]||null};return w}
+async function upload(file){if(!file)return null;var ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,5)||"jpg",p=T.id+"/"+rnd()+"."+ext;
+ var r=await sb.storage.from("menu-images").upload(p,file,{contentType:file.type,cacheControl:"3600"});if(r.error)throw r.error;return sb.storage.from("menu-images").getPublicUrl(p).data.publicUrl}
+function thumb(u,alt){var i=el("img","thumb");i.src=u;i.alt=alt;return i}
+function previewMenu(cs,it){var d=el("div","pvmenu"),r=el("div","circles");cs.forEach(function(x){var c2=el("div","circ");c2.append(x.image_url?thumb(x.image_url,x.name):el("span","ph",x.name.charAt(0).toUpperCase()),el("span","",x.name));r.append(c2)});d.append(r);
+ it.forEach(function(x){var p=el("div","dishp");if(x.image_url)p.append(thumb(x.image_url,x.name));var t=el("div");t.append(el("b","",x.name),el("div","",money(x.price)+(x.is_veg?"  Veg":"  Non-veg")));p.append(t);d.append(p)});return d}
+function dishForm(cs,done){var d=el("div"),ct=sel(cs.map(function(x){return[x.id,x.name]}),cs[0].id),n=inp("text","","Dish name"),p=inp("number","","Price"),v=sel([["true","Veg"],["false","Non-veg"]],"true"),ff=fileField("Dish image or GIF (optional)");
+ d.append(fld("Category",ct),fld("Dish",n),fld("Price in rupees",p),fld("Type",v),ff,el("br"),btn("Add dish",async function(){
   if(!n.value.trim()||p.value===""||Number(p.value)<0){note("Enter a dish name and a price.",false);return}
-  var r=await sb.from("menu_items").insert({tenant_id:T.id,category_id:ct.value,name:n.value.trim(),price:Number(p.value),is_veg:v.value==="true"});
-  if(r.error)note("Could not add the dish.",false);else done()}));return d}
+  try{var u=await upload(ff.file());var r=await sb.from("menu_items").insert({tenant_id:T.id,category_id:ct.value,name:n.value.trim(),price:Number(p.value),is_veg:v.value==="true",image_url:u});if(r.error)throw r.error;note("Dish added: "+n.value.trim(),true);done()}
+  catch(e){note("Could not add the dish: "+(e.message||"unknown error"),false)}}));return d}
 function setForm(done){var f=el("div"),g=inp("number",S.gst_percent),sv=inp("number",S.service_charge_percent),
  k=sel([["none","No kitchen screen, captain handles it"],["kds","Kitchen display screen"],["printer","Printer chits"]],S.kitchen_mode),
  cm=sel([["captain","Captain confirms each order"],["direct","Orders go straight to the kitchen"]],S.confirm_mode),mn=inp("number",S.auto_close_minutes),
@@ -49,11 +57,15 @@ function setForm(done){var f=el("div"),g=inp("number",S.gst_percent),sv=inp("num
 async function wiz(){var v=$("view");v.textContent="";var box=el("div","card");box.append(el("h2","","Setup, step "+step+" of 5"));v.append(box);
  if(step===1){var n=inp("text",T.name);box.append(fld("Business name",n),el("p","","Business type: "+T.business_type));
   nav(box,null,async function(){var r=await sb.from("tenants").update({name:n.value.trim()}).eq("id",T.id);if(r.error){note("Could not save.",false);return}T.name=n.value.trim();$("who").textContent=T.name;step=2;wiz()})}
- else if(step===2){var cs=(await sb.from("categories").select("*").eq("tenant_id",T.id).order("sort")).data||[],it=(await sb.from("menu_items").select("*").eq("tenant_id",T.id).order("created_at")).data||[],cn=inp("text","","New category, for example Starters");
-  box.append(el("h3","","Categories"));cs.forEach(function(x){box.append(el("p","",x.name))});
-  box.append(cn,el("br"),btn("Add category",async function(){if(!cn.value.trim())return;await sb.from("categories").insert({tenant_id:T.id,name:cn.value.trim(),sort:cs.length});wiz()}));
-  if(cs.length){box.append(el("h3","","Dishes"),dishForm(cs,wiz));it.forEach(function(x){var p=el("p","",x.name+", "+money(x.price)+", "+(x.is_veg?"Veg":"Non-veg")+" ");p.append(btn("Remove",async function(){await sb.from("menu_items").delete().eq("id",x.id);wiz()},true));box.append(p)})}
-  nav(box,function(){step=1;wiz()},function(){if(!cs.length||!it.length){note("Add at least one category and one dish.",false);return}step=3;wiz()})}
+ else if(step===2){var cs=(await sb.from("categories").select("*").eq("tenant_id",T.id).order("sort")).data||[],it=(await sb.from("menu_items").select("*").eq("tenant_id",T.id).order("created_at")).data||[];
+  box.append(el("h3","","Categories"));
+  cs.forEach(function(x){var p=el("div","rowitem");if(x.image_url)p.append(thumb(x.image_url,x.name));p.append(el("span","",x.name),btn("Remove",async function(){if(!confirm("Remove "+x.name+" and its dishes?"))return;var r=await sb.from("categories").delete().eq("id",x.id);if(r.error)note(r.error.message,false);else{note("Category removed.",true);wiz()}},true));box.append(p)});
+  var cn=inp("text","","New category, for example Starters"),cf=fileField("Category image or GIF (optional)");
+  box.append(cn,cf,el("br"),btn("Add category",async function(){var nm=cn.value.trim();if(!nm){note("Type a category name first.",false);return}
+   try{var u=await upload(cf.file());var r=await sb.from("categories").insert({tenant_id:T.id,name:nm,sort:cs.length,image_url:u});if(r.error)throw r.error;note("Category added: "+nm,true);wiz()}catch(e){note("Could not add the category: "+(e.message||"unknown error"),false)}}));
+  if(cs.length){box.append(el("h3","","Dishes"),dishForm(cs,wiz));it.forEach(function(x){var p=el("div","rowitem");if(x.image_url)p.append(thumb(x.image_url,x.name));p.append(el("span","",x.name+", "+money(x.price)+", "+(x.is_veg?"Veg":"Non-veg")),btn("Remove",async function(){var r=await sb.from("menu_items").delete().eq("id",x.id);if(r.error)note(r.error.message,false);else{note("Dish removed.",true);wiz()}},true));box.append(p)})}
+  if(cs.length)box.append(el("h3","","How customers will see it"),previewMenu(cs,it));
+  nav(box,function(){step=1;wiz()},function(){if(cn.value.trim()){note("You typed a category but did not press Add category.",false);return}if(!cs.length||!it.length){note("Add at least one category and one dish.",false);return}step=3;wiz()})}
  else if(step===3){var ex=(await sb.from("dining_tables").select("label").eq("tenant_id",T.id)).data||[],n=inp("number",ex.length||8);
   box.append(el("p","","How many tables need a QR code? Use 0 if you only bill at the counter."),fld("Number of tables",n));
   nav(box,function(){step=2;wiz()},async function(){var k=parseInt(n.value,10);if(isNaN(k)||k<0||k>200){note("Enter a number from 0 to 200.",false);return}
@@ -61,7 +73,7 @@ async function wiz(){var v=$("view");v.textContent="";var box=el("div","card");b
    if(rows.length){var r=await sb.from("dining_tables").upsert(rows,{onConflict:"tenant_id,label",ignoreDuplicates:true});if(r.error){note("Could not create tables.",false);return}}step=4;wiz()})}
  else if(step===4){box.append(setForm(null));nav(box,function(){step=3;wiz()},function(){step=5;wiz()})}
  else{var cs=(await sb.from("categories").select("*").eq("tenant_id",T.id).order("sort")).data||[],it=(await sb.from("menu_items").select("*").eq("tenant_id",T.id)).data||[];
-  box.append(el("h3","","Menu preview"));cs.forEach(function(x){box.append(el("b","",x.name));it.filter(function(i){return i.category_id===x.id}).forEach(function(i){box.append(el("p","",(i.is_veg?"Veg  ":"Non-veg  ")+i.name+"   "+money(i.price)))})});
+  box.append(el("h3","","Menu preview"),previewMenu(cs,it));
   var sub=it.slice(0,2).reduce(function(a,i){return a+Number(i.price)},0),sv=r2(sub*S.service_charge_percent/100),g=r2((sub+sv)*S.gst_percent/100);
   box.append(el("h3","","Bill preview"),el("p","","Subtotal "+money(sub)),el("p","","Service charge "+money(sv)),el("p","","GST "+money(g)),el("b","","Total "+money(sub+sv+g)));
   nav(box,function(){step=4;wiz()},async function(){var r=await sb.from("tenant_settings").update({setup_done:true}).eq("tenant_id",T.id);if(r.error){note("Could not finish setup.",false);return}S.setup_done=true;dash()})}}
@@ -95,6 +107,6 @@ async function menu(){var cs=(await sb.from("categories").select("*").eq("tenant
  var v=$("view");v.textContent="";var b=el("div","card");b.append(el("h2","","Menu"));
  if(cs.length)b.append(dishForm(cs,menu));it.forEach(function(x){var l=el("label","chk"),i=el("input");i.type="checkbox";i.checked=x.is_available;
   i.addEventListener("change",async function(){var r=await sb.from("menu_items").update({is_available:i.checked}).eq("id",x.id);if(r.error){i.checked=!i.checked;note("Could not update.",false)}});
-  l.append(i,document.createTextNode(x.name+", "+money(x.price)+(x.is_available?"":" (sold out)")));b.append(l)});v.append(b)}
+  l.append(i);if(x.image_url)l.append(thumb(x.image_url,x.name));l.append(document.createTextNode(x.name+", "+money(x.price)+(x.is_available?"":" (sold out)")));b.append(l)});v.append(b)}
 sb.auth.getSession().then(function(s){if(s.data.session)enter()});
 })();

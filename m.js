@@ -22,14 +22,14 @@ function total(){var s=0;for(var k in cart)s+=cart[k].q*cart[k].i.price;return s
 function setQ(i,d){var x=cart[i.id]||{i:i,q:0};x.q+=d;if(x.q<=0)delete cart[i.id];else cart[i.id]=x;okey=null;draw()}
 function draw(){var r=$("root");r.textContent="";
  var h=el("header"),w=el("div","wrap bar");var t=el("div");t.append(el("b","",rest),el("div","sub","Table "+tbl));w.append(t,btn("Bell",bell,true));h.append(w);r.append(h);
- var m=el("main","wrap"),f=el("div","chips");[{id:"all",name:"All"}].concat(menu.categories).forEach(function(x){var b=el("button","chip"+(cat===x.id?" on":""),x.name);b.addEventListener("click",function(){cat=x.id;draw()});f.append(b)});
+ var m=el("main","wrap"),f=el("div","circles");[{id:"all",name:"All"}].concat(menu.categories).forEach(function(x){var b=el("button","circ"+(cat===x.id?" on":""));if(x.image_url){var im=el("img","cimg");im.src=x.image_url;im.alt="";b.append(im)}else b.append(el("span","cimg ph",x.name.charAt(0).toUpperCase()));b.append(el("span","",x.name));b.addEventListener("click",function(){cat=x.id;draw()});f.append(b)});
  var vl=el("label","chk"),vi=el("input");vi.type="checkbox";vi.checked=veg;vi.addEventListener("change",function(){veg=vi.checked;draw()});vl.append(vi,document.createTextNode("Veg only"));m.append(f,vl);
  var list=menu.items.filter(function(i){return(cat==="all"||i.category_id===cat)&&(!veg||i.is_veg)});
  if(!list.length)m.append(el("p","","No dishes here."));
  list.forEach(function(i){var c2=el("div","dish"),a=el("div");a.append(el("span","dot "+(i.is_veg?"v":"n")),el("b","",i.name));if(i.description)a.append(el("p","sub",i.description));a.append(el("div","",money(i.price)));
   var q=cart[i.id]?cart[i.id].q:0,b;
   if(q){b=el("div","step");b.append(btn("-",function(){setQ(i,-1)},true),el("span","",String(q)),btn("+",function(){setQ(i,1)}))}else b=btn("Add",function(){setQ(i,1)},true);
-  c2.append(a,b);m.append(c2)});r.append(m);
+  if(i.image_url){var di=el("img","dimg");di.src=i.image_url;di.alt=i.name;c2.append(di)}c2.append(a,b);m.append(c2)});r.append(m);
  if(count()){var cb=el("div","cartbar"),w2=el("div","wrap bar");w2.append(el("span","",count()+" items, "+money(total())),btn("View cart",review));cb.append(w2);r.append(cb)}}
 function review(){var n=[],lines=el("div");for(var k in cart){(function(x){var p=el("div","bar");p.append(el("span","",x.i.name),el("span","",money(x.i.price*x.q)));lines.append(p)})(cart[k])}
  var note=el("textarea");note.placeholder="Special instructions (optional)";note.maxLength=300;
