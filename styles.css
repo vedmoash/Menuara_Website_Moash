@@ -1,0 +1,29 @@
+:root{--bg:#FBF3E4;--paper:#FFFBF2;--ink:#1B1B1B;--muted:#5B554B;--line:#E3D6BC;--gold:#B8862B;--goldtext:#85590F;--r:6px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Plus Jakarta Sans",Inter,sans-serif;line-height:1.15;margin:0 0 .5em}
+h1{font-size:clamp(2.1rem,5vw,3.4rem);letter-spacing:-.02em}h2{font-size:clamp(1.5rem,3vw,2rem)}h3{font-size:1.1rem}
+a{color:var(--goldtext)}.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+header{border-bottom:1px solid var(--line);background:var(--paper)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:68px}
+header img{height:38px;width:auto;display:block}nav a{margin-left:22px;color:var(--ink);text-decoration:none;font-weight:500}
+.btn{display:inline-block;background:var(--ink);color:var(--bg);padding:12px 22px;border-radius:var(--r);text-decoration:none;font-weight:600;border:1px solid var(--ink);cursor:pointer;font:inherit;font-weight:600}
+.btn:hover{background:#000}.btn.alt{background:transparent;color:var(--ink)}.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hero{padding:84px 0 64px}.hero p{max-width:620px;color:var(--muted);font-size:1.15rem}.hero .row{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+section{padding:56px 0;border-top:1px solid var(--line)}.grid{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:22px}.card p{margin:0;color:var(--muted)}
+.step{font:700 .85rem "Plus Jakarta Sans",sans-serif;color:var(--goldtext);letter-spacing:.08em}
+.narrow{max-width:440px;margin:56px auto}.narrow .card{padding:28px}
+label{display:block;font-weight:600;margin:14px 0 6px}input,select{width:100%;padding:11px 12px;border:1px solid #CDBF9F;border-radius:var(--r);background:#fff;font:inherit;color:var(--ink)}
+.msg{margin-top:14px;padding:11px 12px;border-radius:var(--r);display:none;font-size:.95rem}.msg.show{display:block}.msg.err{background:#FBE9E5;color:#8A2415}.msg.ok{background:#E7F1E6;color:#1F5B2A}
+.doc{max-width:760px;padding:48px 24px}.doc h2{margin-top:1.6em;font-size:1.25rem}.doc li{margin:.3em 0}
+footer{border-top:1px solid var(--line);background:var(--paper);padding:32px 0;color:var(--muted);font-size:.95rem}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}footer a{margin-right:16px}
+@media(max-width:600px){nav a.hide{display:none}.hero{padding:52px 0 40px}}
+.narrow h1{font-size:1.6rem}.narrow form .btn{width:100%;margin-top:20px}
+.kpis{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin:20px 0}.kpi{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:16px}.kpi b{display:block;font:700 1.9rem "Plus Jakarta Sans",sans-serif}.kpi span{color:var(--muted);font-size:.9rem}
+.tools{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:18px 0}.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;color:var(--muted)}.tabs button.on{color:var(--ink);border-color:var(--gold)}
+table{width:100%;border-collapse:collapse;background:var(--paper);border:1px solid var(--line)}th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);font-size:.95rem;vertical-align:middle}th{color:var(--muted);font-weight:600}.tw{overflow-x:auto}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:.8rem;font-weight:600;background:#EFE6D2}.badge.active{background:#E1EFDD;color:#1F5B2A}.badge.pending{background:#FBEFD2;color:#7A5200}.badge.rejected,.badge.suspended,.badge.expired{background:#F8DEDA;color:#8A2415}
+.sm{padding:6px 12px;font-size:.88rem}.row2{display:flex;gap:8px;flex-wrap:wrap}.alert{background:#FBEFD2;border:1px solid #E6CC8A;border-radius:var(--r);padding:12px 14px;margin:16px 0}
+dialog{border:1px solid var(--line);border-radius:var(--r);padding:24px;max-width:460px;width:92%;background:var(--paper);color:var(--ink)}dialog::backdrop{background:rgba(27,27,27,.45)}.flist{max-height:50vh;overflow:auto}.chk{display:flex;gap:8px;align-items:center;font-weight:500;margin:8px 0}.chk input{width:auto}
