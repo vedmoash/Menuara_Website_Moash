@@ -55,3 +55,4 @@ textarea{width:100%;padding:10px;border:1px solid #CDBF9F;border-radius:var(--r)
 .pvmenu{border:1px dashed var(--line);border-radius:var(--r);padding:12px;margin-top:8px}.dishp{display:flex;gap:12px;align-items:center;margin:8px 0}.dishp .thumb{margin:0}
 .dimg{width:84px;height:84px;object-fit:cover;border-radius:6px;flex:none}.dish>div{flex:1}
 input[type=file]{padding:8px}
+#alerts{position:sticky;top:8px;z-index:40}.ord{border-top:1px solid var(--line);padding:10px 0}.ord p{margin:4px 0}.tcard h3{margin-bottom:6px}
