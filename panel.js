@@ -18,9 +18,10 @@ $("login-form").addEventListener("submit",async function(e){e.preventDefault();v
  var r=await sb.auth.signInWithPassword({email:f.email.value.trim(),password:f.password.value});
  if(r.error){note("Email or password is not correct.",false);return}enter()});
 async function enter(){
- var q=await sb.from("memberships").select("role,tenants(id,name,business_type,status,subscription_ends_at)").eq("is_active",true);
+ var uid=(await sb.auth.getSession()).data.session.user.id;
+ var q=await sb.from("memberships").select("role,tenants(id,name,business_type,status,subscription_ends_at)").eq("is_active",true).eq("user_id",uid);
  var m=q.data&&q.data[0];
- if(!m){await sb.auth.signOut();note("No business is linked to this account.",false);return}
+ if(!m){await sb.auth.signOut();note("This account has no restaurant. Super admins use the /hq page. Sign in with a restaurant account here.",false);return}
  T=m.tenants;T.role=m.role;
  if(T.status==="pending"){await sb.auth.signOut();note("Your request is waiting for approval. We will contact you by email.",false);return}
  if(T.status!=="active"||new Date(T.subscription_ends_at)<new Date()){await sb.auth.signOut();note("This account is not active. Please contact Menuara to renew.",false);return}
@@ -37,7 +38,7 @@ function fileField(label){var w=el("div"),f=el("input");f.type="file";f.accept="
  f.addEventListener("change",function(){var x=f.files[0];if(!x){pv.hidden=true;return}if(x.size>3145728||["image/jpeg","image/png","image/webp","image/gif"].indexOf(x.type)<0){note("Use a JPG, PNG, WebP or GIF under 3 MB.",false);f.value="";pv.hidden=true;return}pv.src=URL.createObjectURL(x);pv.hidden=false});
  w.append(el("label","",label),f,pv);w.file=function(){return f.files[0]||null};return w}
 async function upload(file){if(!file)return null;var ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,5)||"jpg",p=T.id+"/"+rnd()+"."+ext;
- var r=await sb.storage.from("menu-images").upload(p,file,{contentType:file.type,cacheControl:"3600"});if(r.error)throw r.error;return sb.storage.from("menu-images").getPublicUrl(p).data.publicUrl}
+ var r=await sb.storage.from("menu-images").upload(p,file,{contentType:file.type,cacheControl:"3600"});if(r.error)throw new Error("Image upload failed ("+r.error.message+")");return sb.storage.from("menu-images").getPublicUrl(p).data.publicUrl}
 function thumb(u,alt){var i=el("img","thumb");i.src=u;i.alt=alt;return i}
 function previewMenu(cs,it){var d=el("div","pvmenu"),r=el("div","circles");cs.forEach(function(x){var c2=el("div","circ");c2.append(x.image_url?thumb(x.image_url,x.name):el("span","ph",x.name.charAt(0).toUpperCase()),el("span","",x.name));r.append(c2)});d.append(r);
  it.forEach(function(x){var p=el("div","dishp");if(x.image_url)p.append(thumb(x.image_url,x.name));var t=el("div");t.append(el("b","",x.name),el("div","",money(x.price)+(x.is_veg?"  Veg":"  Non-veg")));p.append(t);d.append(p)});return d}
