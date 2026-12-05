@@ -30,12 +30,12 @@ async function enter(){
  $("login").hidden=true;$("app").hidden=false;$("out").hidden=false;$("who").textContent=T.name;
  loadMap().then(function(){
   sb.channel("rt-o").on("postgres_changes",{event:"INSERT",schema:"public",table:"orders"},function(p){if(p.new.source==="qr"){beep("order");alertBar("New order, table "+lab(p.new.table_id))}refresh()}).on("postgres_changes",{event:"UPDATE",schema:"public",table:"orders"},refresh).subscribe();
-  sb.channel("rt-s").on("postgres_changes",{event:"INSERT",schema:"public",table:"service_calls"},function(p){var b=p.new.kind==="bill";beep(b?"bill":"waiter");alertBar("Table "+lab(p.new.table_id)+": "+(b?"bill requested":"waiter called"));refresh()}).on("postgres_changes",{event:"UPDATE",schema:"public",table:"service_calls"},refresh).subscribe();
+  sb.channel("rt-s").on("postgres_changes",{event:"INSERT",schema:"public",table:"service_calls"},function(p){var b=p.new.kind==="bill";beep(b?"bill":"waiter");alertBar("Table "+lab(p.new.table_id)+": "+KL[p.new.kind]);refresh()}).on("postgres_changes",{event:"UPDATE",schema:"public",table:"service_calls"},refresh).subscribe();
   sb.channel("rt-t").on("postgres_changes",{event:"*",schema:"public",table:"dining_tables"},function(){loadMap();refresh()}).subscribe()});
  timer=setInterval(function(){autoServe();if(tab==="live")refresh()},30000);
  S.setup_done?dash():wiz()}
 function refresh(){if(!S.setup_done)return;if(tab==="live")live();else if(tab==="tables")tables()}
-var AC=null,soundOn=true,tmap={};try{soundOn=localStorage.getItem("snd")!=="off"}catch(e){}
+var KL={waiter:"Waiter called",water:"Water requested",cutlery:"Cutlery requested",bill:"Bill requested"},AC=null,soundOn=true,tmap={};try{soundOn=localStorage.getItem("snd")!=="off"}catch(e){}
 document.addEventListener("click",function(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==="suspended")AC.resume()});
 function tone(f,t0,d){if(!AC)return;var o=AC.createOscillator(),g=AC.createGain(),n=AC.currentTime+t0;o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0.0001,n);g.gain.exponentialRampToValueAtTime(0.45,n+0.02);g.gain.exponentialRampToValueAtTime(0.0001,n+d);o.connect(g);g.connect(AC.destination);o.start(n);o.stop(n+d+0.05)}
 function beep(k){if(!soundOn)return;if(k==="order"){tone(660,0,.18);tone(880,.2,.3)}else if(k==="waiter"){tone(1175,0,.12);tone(1175,.18,.12);tone(1175,.36,.12)}else{tone(523,0,.2);tone(392,.25,.35)}}
@@ -62,11 +62,11 @@ function dishForm(cs,done){var d=el("div"),ct=sel(cs.map(function(x){return[x.id
   catch(e){note("Could not add the dish: "+(e.message||"unknown error"),false)}}));return d}
 function setForm(done){var f=el("div"),g=inp("number",S.gst_percent),sv=inp("number",S.service_charge_percent),
  k=sel([["none","No kitchen screen, captain handles it"],["kds","Kitchen display screen"],["printer","Printer chits"]],S.kitchen_mode),
- cm=sel([["captain","Captain confirms each order"],["direct","Orders go straight to the kitchen"]],S.confirm_mode),mn=inp("number",S.auto_close_minutes),fm=sel([["simple","Simple: one tap for Ready, then served automatically"],["full","Full: tap every step"]],S.flow_mode||"simple"),am=inp("number",S.auto_served_minutes||10),
+ cm=sel([["captain","Captain confirms each order"],["direct","Orders go straight to the kitchen"]],S.confirm_mode),mn=inp("number",S.auto_close_minutes),ad=inp("text",S.address||"","Street, area, city"),ot=inp("time",(S.open_time||"09:00").slice(0,5)),ct=inp("time",(S.close_time||"23:00").slice(0,5)),pp=inp("tel",S.public_phone||"","Optional"),oe=sel([["true","On"],["false","Off"]],String(S.ordering_enabled!==false)),fm=sel([["simple","Simple: one tap for Ready, then served automatically"],["full","Full: tap every step"]],S.flow_mode||"simple"),am=inp("number",S.auto_served_minutes||10),bc=inp("color",S.brand_colour||"#B8862B"),lf=fileField("Restaurant logo (optional)"),
  ap=sel([["true","Manager approves payment"],["false","No approval needed"]],String(S.require_payment_approval));
- f.append(fld("GST percent",g),fld("Service charge percent",sv),fld("Kitchen",k),fld("New orders",cm),fld("Close an empty table after (minutes)",mn),fld("Payment",ap),fld("Order steps",fm),fld("Mark ready orders as served after (minutes)",am),el("br"),btn("Save",async function(){
-  var v={gst_percent:Number(g.value),service_charge_percent:Number(sv.value),kitchen_mode:k.value,confirm_mode:cm.value,auto_close_minutes:parseInt(mn.value,10),require_payment_approval:ap.value==="true",flow_mode:fm.value,auto_served_minutes:parseInt(am.value,10)};
-  var r=await sb.from("tenant_settings").update(v).eq("tenant_id",T.id);if(r.error){note("Could not save. Check the values.",false);return}
+ f.append(fld("Address shown to guests",ad),fld("Opens (India time)",ot),fld("Closes (India time)",ct),fld("Phone shown to guests",pp),fld("Table ordering",oe),fld("GST percent",g),fld("Service charge percent",sv),fld("Kitchen",k),fld("New orders",cm),fld("Close an empty table after (minutes)",mn),fld("Payment",ap),fld("Order steps",fm),fld("Mark ready orders as served after (minutes)",am),fld("Menu accent colour",bc),lf,el("br"),btn("Save",async function(){
+  var v={gst_percent:Number(g.value),service_charge_percent:Number(sv.value),kitchen_mode:k.value,confirm_mode:cm.value,auto_close_minutes:parseInt(mn.value,10),require_payment_approval:ap.value==="true",flow_mode:fm.value,address:ad.value.trim()||null,open_time:ot.value||null,close_time:ct.value||null,public_phone:pp.value.trim()||null,ordering_enabled:oe.value==="true",auto_served_minutes:parseInt(am.value,10)};
+  try{var lu=await upload(lf.file());if(lu)v.logo_url=lu}catch(e){note("Logo upload failed: "+e.message,false);return}v.brand_colour=bc.value;var r=await sb.from("tenant_settings").update(v).eq("tenant_id",T.id);if(r.error){note("Could not save. Check the values.",false);return}
   Object.assign(S,v);note("Saved.",true);done&&done()}));return f}
 async function wiz(){var v=$("view");v.textContent="";var box=el("div","card");box.append(el("h2","","Setup, step "+step+" of 5"));v.append(box);
  if(step===1){var n=inp("text",T.name);box.append(fld("Business name",n),el("p","","Business type: "+T.business_type));
@@ -105,7 +105,7 @@ async function live(){
  tb.forEach(function(t){var os=o.filter(function(x){return x.table_id===t.id}),cl=sc.filter(function(x){return x.table_id===t.id}),c2=el("div","card tcard");
   var mins=os.length?Math.max(0,Math.round((Date.now()-new Date(os[0].created_at))/60000)):0;
   c2.append(el("h3","","Table "+t.label),el("span","badge "+(t.status==="bill_requested"?"rejected":"pending"),t.status==="bill_requested"?"bill requested":"seated "+mins+" min"));
-  cl.forEach(function(x){var a=el("div","alert");a.append(el("b","",(x.kind==="bill"?"Bill requested":"Waiter called")+"  "),btn("Done",async function(){await sb.from("service_calls").update({status:"done"}).eq("id",x.id);live()},true));c2.append(a)});
+  cl.forEach(function(x){var a=el("div","alert");a.append(el("b","",KL[x.kind]+"  "),btn("Done",async function(){await sb.from("service_calls").update({status:"done"}).eq("id",x.id);live()},true));c2.append(a)});
   var gu=os.filter(function(x){return x.guest_name||x.guest_phone})[0];if(gu)c2.append(el("p","sub",[gu.guest_name,gu.guest_phone].filter(Boolean).join(", ")));
   var sub=0;
   os.forEach(function(x){var b=el("div","ord");b.append(el("span","badge "+(x.status==="placed"?"pending":x.status==="cancelled"?"rejected":"active"),x.status));
