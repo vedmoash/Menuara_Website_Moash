@@ -14,7 +14,9 @@ function dlg(t,nodes){$("dt").textContent=t;var b=$("db");b.textContent="";nodes
 $("dx").addEventListener("click",function(){$("dlg").close()});
 function msg(t){var r=$("root");r.textContent="";var w=el("div","wrap narrow"),c2=el("div","card");c2.append(el("p","",t));w.append(c2);r.append(w)}
 function ended(){try{sessionStorage.removeItem("mt");sessionStorage.removeItem("ms")}catch(e){}$("dlg").close();msg("Thank you for dining with us. To order again, please scan the QR code on your table.")}
-function gone(e){if(e&&e.message&&e.message.indexOf("Session expired")>-1){ended();return true}return false}
+var payId=null,payTimer=null,tip=0,coupon="";
+function clearPay(){payId=null;try{sessionStorage.removeItem("mp")}catch(e){}}
+function gone(e){if(e&&e.message&&e.message.indexOf("Session expired")>-1){if(payId)return true;ended();return true}return false}
 function theme(){var b=menu.brand;if(b&&b.colour){document.body.style.setProperty("--gold",b.colour);document.body.style.setProperty("--goldtext",b.colour)}}
 function splash(){var s=el("div","splash"),k=el("div"),lg;if(menu.brand&&menu.brand.logo){lg=el("img","sp-logo");lg.src=menu.brand.logo;lg.alt=""}else lg=el("div","sp-logo",rest.charAt(0).toUpperCase());
  k.append(lg,el("div","sub","WELCOME TO"),el("h1","",rest),el("p","sub","Scan, order and enjoy."));s.append(k);document.body.append(s);setTimeout(function(){s.className="splash out"},1500);setTimeout(function(){s.remove()},1950)}
@@ -29,7 +31,7 @@ function infoScreen(d){if(d.colour){document.body.style.setProperty("--gold",d.c
  function line(ic,t){var l=el("div","stat");l.append(icon(ic),el("span","",t));cd.append(l)}
  if(d.address)line("pin",d.address);if(d.open&&d.close)line("clock","Hours: "+t12(d.open)+" to "+t12(d.close));if(d.phone)line("phone",d.phone);
  cd.append(el("p","sub","Seated at a table? Ask the floor staff to activate your session."));w.append(cd);r.append(w)}
-async function start(){var sv=null;try{sv=JSON.parse(sessionStorage.getItem("ms")||"null")}catch(e){}
+async function start(){var mp=null;try{mp=sessionStorage.getItem("mp")}catch(e){}if(mp){payId=mp;msg("Checking your payment");watchPay();return}var sv=null;try{sv=JSON.parse(sessionStorage.getItem("ms")||"null")}catch(e){}
  if(sv){var m0=await sb.rpc("customer_menu",{p_session:sv.sid,p_device:dev});if(m0.error){ended();return}sid=sv.sid;tbl=sv.tbl;rest=sv.rest;menu=m0.data;theme();draw();poll();return}
  if(!tok){msg("Please scan the QR code on your table.");return}
  var r=await sb.rpc("open_table_session",{p_token:tok,p_device:dev});
@@ -38,7 +40,7 @@ async function start(){var sv=null;try{sv=JSON.parse(sessionStorage.getItem("ms"
  sid=d.session_id;tbl=d.table;rest=d.restaurant;try{sessionStorage.setItem("ms",JSON.stringify({sid:sid,tbl:tbl,rest:rest}))}catch(e){}
  var m1=await sb.rpc("customer_menu",{p_session:sid,p_device:dev});if(m1.error){msg("Could not load the menu. Please refresh.");return}
  menu=m1.data;theme();draw();splash();poll()}
-function poll(){setInterval(async function(){var r=await sb.rpc("customer_bill",{p_session:sid,p_device:dev});if(r.error)gone(r.error)},15000)}
+function poll(){setInterval(async function(){if(payId)return;var r=await sb.rpc("customer_bill",{p_session:sid,p_device:dev});if(r.error)gone(r.error)},15000)}
 function count(){var n=0;for(var k in cart)n+=cart[k].q;return n}
 function total(){var s=0;for(var k in cart)s+=cart[k].q*cart[k].i.price;return s}
 function setQ(i,d){var x=cart[i.id]||{i:i,q:0};x.q+=d;if(x.q<=0)delete cart[i.id];else cart[i.id]=x;okey=null;draw()}
@@ -84,12 +86,33 @@ function bell(){var g=el("div","tiles");[["waiter","user","Call waiter"],["water
    var r=await sb.rpc("call_service",{p_session:sid,p_device:dev,p_kind:x[0]});if(r.error){if(!gone(r.error))toast("Please try again.");return}
    cool[x[0]]=Date.now();toast("Sent. A waiter is on the way.");$("dlg").close()});g.append(b)});
  dlg("Request assistance",[g])}
-async function bill(){var r=await sb.rpc("customer_bill",{p_session:sid,p_device:dev});if(r.error){if(!gone(r.error))toast("Could not load the bill.");return}var b=r.data;
- if(!b.items.length){dlg("Bill",[el("p","","You have not ordered yet. Place an order first.")]);return}
+function coin(n){for(var i=0;i<n;i++){(function(i){setTimeout(function(){var c=el("div","coin","Rs");document.body.append(c);setTimeout(function(){c.remove()},900)},i*160)})(i)}var d=$("dlg");d.classList.remove("shake");void d.offsetWidth;d.classList.add("shake")}
+async function bill(){var r=await sb.rpc("customer_bill",{p_session:sid,p_device:dev,p_coupon:coupon||null});
+ if(r.error){if(gone(r.error))return;if(coupon&&(r.error.message.indexOf("coupon")>-1||r.error.message.indexOf("Minimum")>-1)){toast(r.error.message);coupon="";return bill()}toast("Could not load the bill.");return}
+ var b=r.data;if(!b.items.length){dlg("Bill",[el("p","","You have not ordered yet. Place an order first.")]);return}
  var n=[];b.items.forEach(function(i){var p=el("div","bar");p.append(el("span","",i.qty+" x "+i.name),el("span","",money(i.qty*i.price)));n.push(p)});
- var tt=Number(b.subtotal)+Number(b.service)+Number(b.gst);
- n.push(el("p","","Subtotal "+money(b.subtotal)),el("p","","Service charge "+money(b.service)),el("p","","GST "+money(b.gst)),el("h3","","Total "+money(tt)));
- b.orders.forEach(function(o){n.push(el("p","sub",ST[o.status]||o.status))});
- var row=el("div","row2");row.append(btn("Order more",function(){$("dlg").close()},true),btn(b.status==="bill_requested"?"Bill requested":"Request bill",async function(){var q2=await sb.rpc("call_service",{p_session:sid,p_device:dev,p_kind:"bill"});toast(q2.error?"Please try again.":"The manager has been told. Please wait.");$("dlg").close()}));n.push(row);dlg("Your bill",n)}
+ function line(a,c,strong){var p=el("div","bar");p.append(el(strong?"b":"span","",a),el(strong?"b":"span","",c));n.push(p)}
+ n.push(el("hr"));line("Subtotal",money(b.subtotal));if(b.discount>0)line("Discount ("+b.coupon+")","-"+money(b.discount));if(b.service>0)line("Service charge",money(b.service));line("GST",money(b.gst));if(tip>0)line("Tip",money(tip));
+ var total=Number(b.subtotal)-Number(b.discount)+Number(b.service)+Number(b.gst)+tip;n.push(el("hr"));line("Total",money(total),true);
+ var ci=el("input");ci.placeholder="Coupon code";ci.value=coupon;var cr=el("div","row2");cr.append(ci,btn("Apply",function(){coupon=ci.value.trim();bill()},true));n.push(el("br"),cr);
+ n.push(el("p","sub","Add a tip for the staff (optional)"));var tg=el("div","tips");[0,10,20,30,50,100].forEach(function(v){var t=el("button","tipb"+(tip===v?" on":""),v===0?"No tip":"Rs "+v);t.type="button";t.addEventListener("click",function(){tip=v;if(v>0)coin(v<=20?1:v<=50?2:3);setTimeout(bill,v>0?900:0)});tg.append(t)});
+ var ot=el("button","tipb","Other");ot.type="button";ot.addEventListener("click",function(){var a=prompt("Tip amount in rupees");var v=Math.max(0,Math.min(100000,Math.round(Number(a)||0)));tip=v;if(v>0)coin(3);setTimeout(bill,v>0?900:0)});tg.append(ot);n.push(tg,el("br"));
+ var mt=el("select");[["upi","UPI"],["cash","Cash"],["card","Card"]].forEach(function(x){var o=el("option","",x[1]);o.value=x[0];mt.append(o)});
+ var pr=el("div","row2");pr.append(btn("Order more",function(){$("dlg").close()},true),btn("Request payment",async function(){
+  var q=await sb.rpc("request_payment",{p_session:sid,p_device:dev,p_tip:tip,p_method:mt.value,p_coupon:coupon||null});if(q.error){if(!gone(q.error))toast(q.error.message.indexOf("waiting")>-1?"A payment request is already waiting.":q.error.message);return}
+  payId=q.data;try{sessionStorage.setItem("mp",payId)}catch(e){}
+  if(mt.value==="upi"&&b.upi&&b.upi.id){window.location.href="upi://pay?pa="+encodeURIComponent(b.upi.id)+"&pn="+encodeURIComponent(b.upi.name||rest)+"&am="+total.toFixed(2)+"&cu=INR&tn="+encodeURIComponent("Table "+tbl)}
+  watchPay()}));
+ n.push(fldW("Pay by",mt),el("br"),pr);dlg("Your bill",n)}
+function fldW(l,i){var w=el("div");w.append(el("p","sub",l),i);return w}
+function waitDlg(){if($("dlg").open)return;dlg("Waiting for confirmation",[el("div","spin"),el("p","","The manager is confirming your payment. Please keep this page open.")])}
+function watchPay(){clearInterval(payTimer);var chk=async function(){var r=await sb.rpc("payment_receipt",{p_id:payId,p_device:dev});if(r.error){clearInterval(payTimer);clearPay();ended();return}var d=r.data;
+  if(d.status==="approved"){clearInterval(payTimer);showReceipt(d)}else if(d.status==="rejected"){clearInterval(payTimer);clearPay();$("dlg").close();toast("The manager could not confirm this payment. Please ask a waiter.");if(sid)draw();else start()}else waitDlg()};chk();payTimer=setInterval(chk,4000)}
+function showReceipt(d){$("dlg").close();var o=el("div","rcv"),r=el("div","receipt"),i=d.info||{};r.append(el("h2","",i.name||"Receipt"));if(i.address)r.append(el("div","sub",i.address));if(i.gstin)r.append(el("div","sub","GSTIN "+i.gstin));
+ r.append(el("div","sub","Table "+d.table_label+", "+new Date(d.decided_at||d.created_at).toLocaleString("en-IN")),el("hr"));
+ var txt=(i.name||"Receipt")+"\nTable "+d.table_label+"\n";function line(a,c,s){var p=el("div","bar");p.append(el(s?"b":"span","",a),el(s?"b":"span","",c));r.append(p);txt+=a+": "+c+"\n"}
+ d.items.forEach(function(x){line(x.qty+" x "+x.name,money(x.qty*x.price))});r.append(el("hr"));line("Subtotal",money(d.subtotal));if(d.discount>0)line("Discount"+(d.coupon_code?" ("+d.coupon_code+")":""),"-"+money(d.discount));if(d.service>0)line("Service charge",money(d.service));line("GST",money(d.gst));if(d.tip>0)line("Tip",money(d.tip));
+ r.append(el("hr"));line("Total",money(d.total),true);r.append(el("p","sub","Paid by "+d.method.toUpperCase()),el("div","stamp","PAID"),el("p","sub","Thank you for dining with us."));
+ var a=el("div","row2 noprint");a.append(btn("Save as PDF",function(){window.print()},true),btn("Share on WhatsApp",function(){window.open("https://wa.me/?text="+encodeURIComponent(txt+"Thank you!"),"_blank","noopener")},true),btn("Close",function(){o.remove();clearPay();ended()}));r.append(a);o.id="receipt";o.append(r);document.body.append(o)}
 start();
 })();
