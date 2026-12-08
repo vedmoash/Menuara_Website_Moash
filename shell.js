@@ -22,4 +22,5 @@ window.mCal=function(init,getMarks,pick){var m=new Date(init.getFullYear(),init.
   for(var d=1;d<=n;d++){(function(d){var k=window.ymd(new Date(m.getFullYear(),m.getMonth(),d)),b=mk("button","day"+(k===td?" today":"")+(marks[k]?" has":""),String(d));b.type="button";b.title=marks[k]?marks[k]+" reservation(s)":"";b.onclick=function(){pick(k)};g.append(b)})(d)}
   root.append(g)}
  draw();return root};
+var dg=document.getElementById("dlg");if(dg){dg.addEventListener("click",function(e){var r=dg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dg.close()})}
 })();
